@@ -2,175 +2,208 @@ import { test, expect } from '@playwright/test';
 
 test.describe('Product Listing Page - Positive Scenarios', () => {
   test.beforeEach(async ({ page }) => {
-    // Clear localStorage before each test
     await page.goto('/');
-    await page.evaluate(() => localStorage.clear());
-    await page.reload();
-    
     // Wait for products to load
     await page.waitForSelector('[data-testid="products-grid"]', { timeout: 5000 });
   });
 
-  test('should display product listing page with header and cart badge', async ({ page }) => {
+  test('should display product listing page with header and cart', async ({ page }) => {
     // Verify page header
     await expect(page.locator('h1')).toContainText('Our Products');
     
     // Verify cart badge is visible
     await expect(page.getByTestId('cart-badge')).toBeVisible();
     await expect(page.getByTestId('cart-count')).toBeVisible();
-    
-    // Initial cart count should be 0
-    await expect(page.getByTestId('cart-count')).toContainText('0');
   });
 
-  test('should display all products in grid layout', async ({ page }) => {
+  test('should display all product cards with required elements', async ({ page }) => {
+    // Verify products grid exists
     const productsGrid = page.getByTestId('products-grid');
     await expect(productsGrid).toBeVisible();
-    
-    // Verify at least one product card is displayed
+
+    // Get all product cards
     const productCards = page.locator('[data-testid^="product-card-"]');
-    await expect(productCards.first()).toBeVisible();
-    
-    // Count should be greater than 0
     const count = await productCards.count();
     expect(count).toBeGreaterThan(0);
-  });
 
-  test('should display product details correctly', async ({ page }) => {
-    // Check first product card
-    const firstProduct = page.getByTestId('product-card-1');
-    
-    // Verify all product details are visible
-    await expect(page.getByTestId('product-image-1')).toBeVisible();
-    await expect(page.getByTestId('product-name-1')).toBeVisible();
-    await expect(page.getByTestId('product-description-1')).toBeVisible();
-    await expect(page.getByTestId('product-price-1')).toBeVisible();
-    await expect(page.getByTestId('add-to-cart-1')).toBeVisible();
-    
-    // Verify price format
-    const price = await page.getByTestId('product-price-1').textContent();
-    expect(price).toMatch(/^\$\d+\.\d{2}$/);
+    // Verify first product card has all elements
+    const firstCard = productCards.first();
+    await expect(firstCard.locator('[data-testid^="product-image-"]')).toBeVisible();
+    await expect(firstCard.locator('[data-testid^="product-name-"]')).toBeVisible();
+    await expect(firstCard.locator('[data-testid^="product-description-"]')).toBeVisible();
+    await expect(firstCard.locator('[data-testid^="product-price-"]')).toBeVisible();
+    await expect(firstCard.locator('[data-testid^="add-to-cart-"]')).toBeVisible();
   });
 
   test('should successfully add product to cart', async ({ page }) => {
-    // Initial cart count
-    await expect(page.getByTestId('cart-count')).toContainText('0');
-    
-    // Click add to cart button
-    await page.getByTestId('add-to-cart-1').click();
-    
+    // Get initial cart count
+    const initialCount = await page.getByTestId('cart-count').textContent();
+    const initialNumber = parseInt(initialCount || '0');
+
+    // Click add to cart for first available product
+    const firstAddButton = page.locator('[data-testid^="add-to-cart-"]:not([disabled])').first();
+    await firstAddButton.click();
+
     // Wait for loading state
-    await expect(page.getByTestId('add-to-cart-1')).toContainText('Adding...');
-    
+    await expect(firstAddButton).toContainText('Adding...');
+
     // Wait for success message
-    await expect(page.getByTestId('cart-message-1')).toBeVisible({ timeout: 2000 });
-    await expect(page.getByTestId('cart-message-1')).toContainText('Added to cart!');
-    
+    await expect(page.locator('[data-testid^="cart-message-"]').first()).toBeVisible({ timeout: 3000 });
+    await expect(page.locator('[data-testid^="cart-message-"]').first()).toContainText('Added to cart!');
+
     // Verify cart count increased
-    await expect(page.getByTestId('cart-count')).toContainText('1');
-    
-    // Verify quantity badge appears on button
-    await expect(page.getByTestId('cart-quantity-1')).toBeVisible();
-    await expect(page.getByTestId('cart-quantity-1')).toContainText('1');
+    const newCount = await page.getByTestId('cart-count').textContent();
+    const newNumber = parseInt(newCount || '0');
+    expect(newNumber).toBe(initialNumber + 1);
   });
 
   test('should add multiple products to cart', async ({ page }) => {
     // Add first product
-    await page.getByTestId('add-to-cart-1').click();
-    await page.waitForTimeout(600);
+    await page.locator('[data-testid="add-to-cart-1"]').click();
+    await expect(page.locator('[data-testid="cart-message-1"]')).toBeVisible({ timeout: 3000 });
+    
+    // Wait for message to disappear
+    await page.waitForTimeout(2500);
     
     // Add second product
-    await page.getByTestId('add-to-cart-2').click();
-    await page.waitForTimeout(600);
-    
+    await page.locator('[data-testid="add-to-cart-2"]').click();
+    await expect(page.locator('[data-testid="cart-message-2"]')).toBeVisible({ timeout: 3000 });
+
     // Verify cart count is 2
-    await expect(page.getByTestId('cart-count')).toContainText('2');
+    const cartCount = await page.getByTestId('cart-count').textContent();
+    expect(parseInt(cartCount || '0')).toBe(2);
   });
 
   test('should add same product multiple times', async ({ page }) => {
-    // Add same product three times
-    await page.getByTestId('add-to-cart-1').click();
-    await page.waitForTimeout(600);
-    
-    await page.getByTestId('add-to-cart-1').click();
-    await page.waitForTimeout(600);
-    
-    await page.getByTestId('add-to-cart-1').click();
-    await page.waitForTimeout(600);
-    
-    // Verify cart count is 3
-    await expect(page.getByTestId('cart-count')).toContainText('3');
-    
-    // Verify quantity badge shows 3
-    await expect(page.getByTestId('cart-quantity-1')).toContainText('3');
+    const addButton = page.getByTestId('add-to-cart-1');
+
+    // Add product first time
+    await addButton.click();
+    await expect(page.getByTestId('cart-message-1')).toBeVisible({ timeout: 3000 });
+    await page.waitForTimeout(2500);
+
+    // Add product second time
+    await addButton.click();
+    await expect(page.getByTestId('cart-message-1')).toBeVisible({ timeout: 3000 });
+
+    // Verify cart count is 2 (same product, quantity 2)
+    const cartCount = await page.getByTestId('cart-count').textContent();
+    expect(parseInt(cartCount || '0')).toBe(2);
+
+    // Verify quantity badge appears
+    await expect(page.getByTestId('cart-quantity-1')).toBeVisible();
+    await expect(page.getByTestId('cart-quantity-1')).toContainText('2');
   });
 
-  test('should display loading state correctly', async ({ page }) => {
-    // Navigate and reload to see loading state
-    await page.goto('/');
+  test('should display product images correctly', async ({ page }) => {
+    const firstImage = page.locator('[data-testid="product-image-1"]');
     
-    // Loading container should appear briefly
-    const loadingContainer = page.getByTestId('loading-container');
-    // May or may not catch it due to speed, but shouldn't throw error
-    const isVisible = await loadingContainer.isVisible().catch(() => false);
+    // Verify image is visible
+    await expect(firstImage).toBeVisible();
     
-    // Products grid should eventually appear
-    await expect(page.getByTestId('products-grid')).toBeVisible({ timeout: 5000 });
+    // Verify image has alt text
+    const altText = await firstImage.getAttribute('alt');
+    expect(altText).toBeTruthy();
+    expect(altText?.length).toBeGreaterThan(0);
   });
 
-  test('should display out of stock badge for unavailable products', async ({ page }) => {
-    // Check if product 6 (USB-C Hub) is out of stock
-    const outOfStockBadge = page.getByTestId('out-of-stock-6');
+  test('should show loading state while adding to cart', async ({ page }) => {
+    const addButton = page.getByTestId('add-to-cart-1');
     
-    // If product exists, verify out of stock badge
-    const exists = await outOfStockBadge.isVisible().catch(() => false);
-    if (exists) {
-      await expect(outOfStockBadge).toContainText('Out of Stock');
-      
-      // Verify button is disabled
-      await expect(page.getByTestId('add-to-cart-6')).toBeDisabled();
-      await expect(page.getByTestId('add-to-cart-6')).toContainText('Out of Stock');
-    }
+    // Click add to cart
+    await addButton.click();
+    
+    // Verify loading state
+    await expect(addButton).toContainText('Adding...');
+    await expect(addButton.locator('.spinner-small')).toBeVisible();
+    
+    // Verify button is in loading state (not disabled but showing loading)
+    const classes = await addButton.getAttribute('class');
+    expect(classes).toContain('loading');
   });
 
-  test('should persist cart data on page reload', async ({ page }) => {
+  test('should display cart quantity badge when product added', async ({ page }) => {
+    const productId = '1';
+    const addButton = page.getByTestId(`add-to-cart-${productId}`);
+    
+    // Add product to cart
+    await addButton.click();
+    await expect(page.getByTestId(`cart-message-${productId}`)).toBeVisible({ timeout: 3000 });
+    
+    // Verify quantity badge appears
+    await expect(page.getByTestId(`cart-quantity-${productId}`)).toBeVisible();
+    await expect(page.getByTestId(`cart-quantity-${productId}`)).toContainText('1');
+  });
+
+  test('should persist cart in localStorage', async ({ page }) => {
     // Add product to cart
     await page.getByTestId('add-to-cart-1').click();
-    await page.waitForTimeout(600);
+    await expect(page.getByTestId('cart-message-1')).toBeVisible({ timeout: 3000 });
     
-    // Verify cart count
-    await expect(page.getByTestId('cart-count')).toContainText('1');
+    // Get localStorage value
+    const cartData = await page.evaluate(() => localStorage.getItem('shopping-cart'));
+    expect(cartData).toBeTruthy();
+    
+    const cart = JSON.parse(cartData || '[]');
+    expect(cart.length).toBeGreaterThan(0);
+    expect(cart[0].productId).toBe(1);
+    expect(cart[0].quantity).toBe(1);
+  });
+
+  test('should load cart from localStorage on page load', async ({ page }) => {
+    // Set cart in localStorage before page load
+    await page.evaluate(() => {
+      localStorage.setItem('shopping-cart', JSON.stringify([
+        { productId: 1, quantity: 2 },
+        { productId: 2, quantity: 1 }
+      ]));
+    });
     
     // Reload page
     await page.reload();
     await page.waitForSelector('[data-testid="products-grid"]', { timeout: 5000 });
     
-    // Cart count should still be 1
-    await expect(page.getByTestId('cart-count')).toContainText('1');
+    // Verify cart count reflects loaded data
+    const cartCount = await page.getByTestId('cart-count').textContent();
+    expect(parseInt(cartCount || '0')).toBe(3);
+    
+    // Verify quantity badges appear
+    await expect(page.getByTestId('cart-quantity-1')).toContainText('2');
+    await expect(page.getByTestId('cart-quantity-2')).toContainText('1');
   });
 
-  test('should display product images correctly', async ({ page }) => {
-    const productImage = page.getByTestId('product-image-1');
-    
-    // Verify image is visible
-    await expect(productImage).toBeVisible();
-    
-    // Verify image has alt text
-    const altText = await productImage.getAttribute('alt');
-    expect(altText).toBeTruthy();
-    expect(altText?.length).toBeGreaterThan(0);
-  });
-
-  test('should have accessible ARIA labels', async ({ page }) => {
-    // Check shopping cart icon has aria-label
+  test('should have accessible aria labels', async ({ page }) => {
+    // Verify cart icon has aria-label
     const cartIcon = page.locator('.cart-icon');
-    const ariaLabel = await cartIcon.getAttribute('aria-label');
-    expect(ariaLabel).toBe('Shopping cart');
+    const cartLabel = await cartIcon.getAttribute('aria-label');
+    expect(cartLabel).toBe('Shopping cart');
     
-    // Check add to cart button has aria-label
-    const addToCartButton = page.getByTestId('add-to-cart-1');
-    const buttonAriaLabel = await addToCartButton.getAttribute('aria-label');
-    expect(buttonAriaLabel).toContain('Add');
-    expect(buttonAriaLabel).toContain('to cart');
+    // Verify add to cart buttons have aria-labels
+    const firstButton = page.locator('[data-testid="add-to-cart-1"]');
+    const buttonLabel = await firstButton.getAttribute('aria-label');
+    expect(buttonLabel).toBeTruthy();
+    expect(buttonLabel).toContain('Add');
+    expect(buttonLabel).toContain('to cart');
+  });
+
+  test('should display product prices correctly formatted', async ({ page }) => {
+    const price = page.getByTestId('product-price-1');
+    const priceText = await price.textContent();
+    
+    // Verify price format $XX.XX
+    expect(priceText).toMatch(/\$\d+\.\d{2}/);
+  });
+
+  test('should display product names and descriptions', async ({ page }) => {
+    const name = page.getByTestId('product-name-1');
+    const description = page.getByTestId('product-description-1');
+    
+    // Verify name is not empty
+    const nameText = await name.textContent();
+    expect(nameText?.trim().length).toBeGreaterThan(0);
+    
+    // Verify description is not empty
+    const descText = await description.textContent();
+    expect(descText?.trim().length).toBeGreaterThan(0);
   });
 });

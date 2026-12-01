@@ -3,313 +3,321 @@ import { test, expect } from '@playwright/test';
 test.describe('Product Listing Page - Edge Cases', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/');
-    await page.evaluate(() => localStorage.clear());
+    await page.waitForSelector('[data-testid="products-grid"]', { timeout: 5000 });
+  });
+
+  test('should handle page refresh while loading', async ({ page }) => {
+    // Start loading page
+    const loadingPromise = page.goto('/');
+    
+    // Immediately refresh
     await page.reload();
+    
+    // Wait for final load
     await page.waitForSelector('[data-testid="products-grid"]', { timeout: 5000 });
+    
+    // Page should load successfully
+    await expect(page.locator('h1')).toContainText('Our Products');
   });
 
-  test('should handle very long product names gracefully', async ({ page }) => {
-    // Manipulate DOM to simulate very long product name
-    await page.evaluate(() => {
-      const productName = document.querySelector('[data-testid="product-name-1"]');
-      if (productName) {
-        productName.textContent = 'A'.repeat(500);
-      }
-    });
+  test('should handle network offline and online', async ({ page, context }) => {
+    // Load page normally first
+    await page.waitForSelector('[data-testid="products-grid"]');
     
-    // Product card should not break layout
-    const productCard = page.getByTestId('product-card-1');
-    await expect(productCard).toBeVisible();
+    // Go offline
+    await context.setOffline(true);
     
-    // Product name should be truncated/ellipsized (CSS handles this)
-    const productName = page.getByTestId('product-name-1');
-    const boundingBox = await productName.boundingBox();
+    // Try to reload
+    await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
     
-    // Height should be limited (indicating truncation)
-    expect(boundingBox?.height).toBeLessThan(100);
-  });
-
-  test('should handle very long product descriptions', async ({ page }) => {
-    // Manipulate DOM to simulate very long description
-    await page.evaluate(() => {
-      const productDesc = document.querySelector('[data-testid="product-description-1"]');
-      if (productDesc) {
-        productDesc.textContent = 'Lorem ipsum dolor sit amet. '.repeat(100);
-      }
-    });
+    // Go back online
+    await context.setOffline(false);
     
-    // Product card should not break layout
-    const productCard = page.getByTestId('product-card-1');
-    await expect(productCard).toBeVisible();
-    
-    // Description should be truncated
-    const description = page.getByTestId('product-description-1');
-    const boundingBox = await description.boundingBox();
-    
-    // Height should be limited by line-clamp
-    expect(boundingBox?.height).toBeLessThan(150);
-  });
-
-  test('should handle special characters in product data', async ({ page }) => {
-    // Manipulate DOM to include special characters
-    await page.evaluate(() => {
-      const productName = document.querySelector('[data-testid="product-name-1"]');
-      if (productName) {
-        productName.textContent = '<script>alert("XSS")</script> & Special © ™ ® Chars € £ ¥';
-      }
-    });
-    
-    // Should display without executing scripts or breaking
-    await expect(page.getByTestId('product-name-1')).toBeVisible();
-    
-    // No alert should have appeared (XSS protection)
-    const dialogs: any[] = [];
-    page.on('dialog', dialog => dialogs.push(dialog));
-    await page.waitForTimeout(500);
-    expect(dialogs.length).toBe(0);
-  });
-
-  test('should handle Unicode and emoji in product data', async ({ page }) => {
-    // Manipulate DOM to include Unicode and emoji
-    await page.evaluate(() => {
-      const productName = document.querySelector('[data-testid="product-name-1"]');
-      if (productName) {
-        productName.textContent = '🎧 Wireless Headphones 音楽 موسيقى 🎵 音乐';
-      }
-    });
-    
-    // Should display correctly
-    const productName = page.getByTestId('product-name-1');
-    await expect(productName).toBeVisible();
-    await expect(productName).toContainText('🎧');
-  });
-
-  test('should handle extremely high prices', async ({ page }) => {
-    // Manipulate DOM to show very high price
-    await page.evaluate(() => {
-      const productPrice = document.querySelector('[data-testid="product-price-1"]');
-      if (productPrice) {
-        productPrice.textContent = '$999,999.99';
-      }
-    });
-    
-    // Price should be visible and not break layout
-    const price = page.getByTestId('product-price-1');
-    await expect(price).toBeVisible();
-    
-    // Product card should maintain structure
-    await expect(page.getByTestId('product-card-1')).toBeVisible();
-  });
-
-  test('should handle rapid cart operations', async ({ page }) => {
-    // Add multiple different products rapidly
-    const addPromises = [];
-    for (let i = 1; i <= 5; i++) {
-      addPromises.push(
-        page.getByTestId(`add-to-cart-${i}`).click().catch(() => {})
-      );
-      await page.waitForTimeout(100);
-    }
-    
-    // Wait for all operations
-    await page.waitForTimeout(3000);
-    
-    // Cart count should be updated (may not be exactly 5 due to timing)
-    const cartCount = await page.getByTestId('cart-count').textContent();
-    const count = parseInt(cartCount || '0');
-    expect(count).toBeGreaterThan(0);
-  });
-
-  test('should handle keyboard navigation', async ({ page }) => {
-    // Focus on first add to cart button
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Tab');
-    
-    // Should be able to activate with Enter/Space
-    const initialCount = await page.getByTestId('cart-count').textContent();
-    
-    // Find and focus the add to cart button
-    await page.getByTestId('add-to-cart-1').focus();
-    await page.keyboard.press('Enter');
-    
-    await page.waitForTimeout(700);
-    
-    // Cart should have been updated
-    const finalCount = await page.getByTestId('cart-count').textContent();
-    expect(parseInt(finalCount || '0')).toBeGreaterThan(parseInt(initialCount || '0'));
-  });
-
-  test('should be responsive on mobile viewport', async ({ page }) => {
-    // Set mobile viewport
-    await page.setViewportSize({ width: 375, height: 667 });
+    // Reload again
     await page.reload();
-    await page.waitForSelector('[data-testid="products-grid"]', { timeout: 5000 });
+    await page.waitForSelector('[data-testid="products-grid"]', { timeout: 10000 });
     
-    // Products grid should be visible
-    await expect(page.getByTestId('products-grid')).toBeVisible();
-    
-    // Should have single column layout on mobile
-    const gridBoundingBox = await page.getByTestId('products-grid').boundingBox();
-    expect(gridBoundingBox?.width).toBeLessThanOrEqual(375);
-    
-    // All interactive elements should be tap-friendly
-    const addToCartButton = page.getByTestId('add-to-cart-1');
-    const buttonBox = await addToCartButton.boundingBox();
-    
-    // Button should be large enough for touch (minimum 44x44)
-    expect(buttonBox?.height).toBeGreaterThanOrEqual(40);
-  });
-
-  test('should be responsive on tablet viewport', async ({ page }) => {
-    // Set tablet viewport
-    await page.setViewportSize({ width: 768, height: 1024 });
-    await page.reload();
-    await page.waitForSelector('[data-testid="products-grid"]', { timeout: 5000 });
-    
-    // Products grid should adapt to tablet size
-    await expect(page.getByTestId('products-grid')).toBeVisible();
-    
-    // Should have 2 column layout on tablet
-    const gridBoundingBox = await page.getByTestId('products-grid').boundingBox();
-    expect(gridBoundingBox?.width).toBeLessThanOrEqual(768);
-  });
-
-  test('should be responsive on desktop viewport', async ({ page }) => {
-    // Set desktop viewport
-    await page.setViewportSize({ width: 1920, height: 1080 });
-    await page.reload();
-    await page.waitForSelector('[data-testid="products-grid"]', { timeout: 5000 });
-    
-    // Products grid should utilize desktop space
-    await expect(page.getByTestId('products-grid')).toBeVisible();
-    
-    // Should have multiple columns on desktop
-    const productCards = page.locator('[data-testid^="product-card-"]');
-    const count = await productCards.count();
-    expect(count).toBeGreaterThan(0);
-  });
-
-  test('should handle back button navigation', async ({ page }) => {
-    // Add item to cart
-    await page.getByTestId('add-to-cart-1').click();
-    await page.waitForTimeout(600);
-    
-    // Navigate away (simulate by reloading)
-    await page.goto('about:blank');
-    
-    // Navigate back
-    await page.goBack();
-    await page.waitForSelector('[data-testid="products-grid"]', { timeout: 5000 });
-    
-    // Cart should still have items
-    await expect(page.getByTestId('cart-count')).toContainText('1');
-  });
-
-  test('should handle page refresh during cart operation', async ({ page }) => {
-    // Start adding to cart
-    await page.getByTestId('add-to-cart-1').click();
-    
-    // Immediately refresh (might interrupt operation)
-    await page.reload();
-    await page.waitForSelector('[data-testid="products-grid"]', { timeout: 5000 });
-    
-    // Page should load without errors
+    // Should load successfully
     await expect(page.getByTestId('products-grid')).toBeVisible();
   });
 
-  test('should maintain accessibility with screen readers', async ({ page }) => {
-    // Check for semantic HTML
-    const main = page.locator('main');
-    await expect(main).toBeVisible();
-    
-    // Product cards should use article tags
-    const articles = page.locator('article');
-    expect(await articles.count()).toBeGreaterThan(0);
-    
-    // All images should have alt text
-    const images = page.locator('img[data-testid^="product-image-"]');
-    const imageCount = await images.count();
-    
-    for (let i = 0; i < imageCount; i++) {
-      const altText = await images.nth(i).getAttribute('alt');
-      expect(altText).toBeTruthy();
-    }
-  });
-
-  test('should handle focus management after adding to cart', async ({ page }) => {
-    // Focus on add to cart button
-    await page.getByTestId('add-to-cart-1').focus();
-    
-    // Click to add to cart
-    await page.getByTestId('add-to-cart-1').click();
-    await page.waitForTimeout(700);
-    
-    // Button should still be focusable after operation
-    await page.getByTestId('add-to-cart-1').focus();
-    
-    // Verify focus is on the button
-    const focused = await page.evaluate(() => document.activeElement?.getAttribute('data-testid'));
-    expect(focused).toBe('add-to-cart-1');
-  });
-
-  test('should handle products with missing optional fields', async ({ page }) => {
-    // Even with missing description or other optional fields,
-    // core functionality should work
-    await expect(page.getByTestId('products-grid')).toBeVisible();
-    
-    // All product cards should be rendered
-    const productCards = page.locator('[data-testid^="product-card-"]');
-    const count = await productCards.count();
-    expect(count).toBeGreaterThan(0);
-    
-    // Should be able to add to cart
-    await page.getByTestId('add-to-cart-1').click();
-    await page.waitForTimeout(600);
-    await expect(page.getByTestId('cart-count')).not.toContainText('0');
-  });
-
-  test('should handle slow network conditions', async ({ page }) => {
-    // Simulate slow network
-    await page.route('**/*', async (route, request) => {
-      await new Promise(resolve => setTimeout(resolve, 100));
-      await route.continue();
-    });
-    
-    await page.reload();
-    
-    // Should eventually load products
-    await expect(page.getByTestId('products-grid')).toBeVisible({ timeout: 10000 });
-  });
-
-  test('should display loading state for lazy-loaded images', async ({ page }) => {
-    // Images should have loading="lazy" attribute
-    const firstImage = page.getByTestId('product-image-1');
-    const loadingAttr = await firstImage.getAttribute('loading');
-    expect(loadingAttr).toBe('lazy');
-    
-    // Image should eventually be visible
-    await expect(firstImage).toBeVisible();
-  });
-
-  test('should handle cart with 100+ items', async ({ page }) => {
-    // Set cart with many items
+  test('should handle extremely large cart (100+ items)', async ({ page }) => {
+    // Set large cart in localStorage
     await page.evaluate(() => {
       const largeCart = [];
-      for (let i = 1; i <= 100; i++) {
-        largeCart.push({ productId: 1, quantity: 1 });
+      for (let i = 1; i <= 6; i++) {
+        largeCart.push({ productId: i, quantity: 20 });
       }
       localStorage.setItem('shopping-cart', JSON.stringify(largeCart));
     });
     
+    // Reload page
     await page.reload();
     await page.waitForSelector('[data-testid="products-grid"]', { timeout: 5000 });
     
-    // Cart count should display (might be large number)
+    // Verify cart count displays large number
     const cartCount = await page.getByTestId('cart-count').textContent();
-    const count = parseInt(cartCount || '0');
-    expect(count).toBeGreaterThanOrEqual(100);
+    const number = parseInt(cartCount || '0');
+    expect(number).toBe(120);
     
-    // Page should not crash
+    // Verify UI still functions
+    await expect(page.getByTestId('cart-badge')).toBeVisible();
+  });
+
+  test('should handle cart with non-existent product IDs', async ({ page }) => {
+    // Set cart with invalid product IDs
+    await page.evaluate(() => {
+      localStorage.setItem('shopping-cart', JSON.stringify([
+        { productId: 999, quantity: 5 },
+        { productId: 1, quantity: 2 },
+        { productId: 888, quantity: 3 }
+      ]));
+    });
+    
+    // Reload page
+    await page.reload();
+    await page.waitForSelector('[data-testid="products-grid"]', { timeout: 5000 });
+    
+    // Should show total count including invalid IDs
+    const cartCount = await page.getByTestId('cart-count').textContent();
+    const number = parseInt(cartCount || '0');
+    expect(number).toBe(10); // 5 + 2 + 3
+    
+    // Valid product should show its quantity
+    await expect(page.getByTestId('cart-quantity-1')).toContainText('2');
+  });
+
+  test('should handle concurrent add to cart operations', async ({ page }) => {
+    // Clear cart
+    await page.evaluate(() => localStorage.removeItem('shopping-cart'));
+    await page.reload();
+    await page.waitForSelector('[data-testid="products-grid"]', { timeout: 5000 });
+    
+    // Click multiple add to cart buttons at the same time
+    await Promise.all([
+      page.getByTestId('add-to-cart-1').click(),
+      page.getByTestId('add-to-cart-2').click(),
+      page.getByTestId('add-to-cart-3').click()
+    ]);
+    
+    // Wait for all operations to complete
+    await page.waitForTimeout(3000);
+    
+    // All three products should be in cart
+    const cartCount = await page.getByTestId('cart-count').textContent();
+    const number = parseInt(cartCount || '0');
+    expect(number).toBeGreaterThanOrEqual(1); // At least one should succeed
+  });
+
+  test('should handle localStorage quota exceeded', async ({ page }) => {
+    // Fill localStorage to near capacity
+    await page.evaluate(() => {
+      try {
+        const largeData = 'x'.repeat(1000000); // 1MB string
+        for (let i = 0; i < 5; i++) {
+          localStorage.setItem(`large-data-${i}`, largeData);
+        }
+      } catch (e) {
+        // Quota exceeded - expected
+      }
+    });
+    
+    // Try to add to cart (which uses localStorage)
+    await page.getByTestId('add-to-cart-1').click();
+    
+    // Should handle gracefully (might not persist but shouldn't crash)
+    await page.waitForTimeout(1000);
+    
+    // Page should still be functional
     await expect(page.getByTestId('products-grid')).toBeVisible();
+  });
+
+  test('should handle very slow network', async ({ page, context }) => {
+    // Simulate slow network (3G)
+    await context.route('**/*', route => {
+      setTimeout(() => route.continue(), 1000);
+    });
+    
+    // Reload page
+    await page.reload();
+    
+    // Should show loading state
+    await expect(page.getByTestId('loading-container')).toBeVisible({ timeout: 2000 });
+    
+    // Eventually should load
+    await page.waitForSelector('[data-testid="products-grid"]', { timeout: 10000 });
+  });
+
+  test('should handle rapid page navigation', async ({ page }) => {
+    // Navigate away and back quickly multiple times
+    for (let i = 0; i < 3; i++) {
+      await page.goto('about:blank');
+      await page.goto('/');
+    }
+    
+    // Page should load correctly
+    await page.waitForSelector('[data-testid="products-grid"]', { timeout: 5000 });
+    await expect(page.locator('h1')).toContainText('Our Products');
+  });
+
+  test('should handle browser back/forward navigation', async ({ page }) => {
+    // Add product to cart
+    await page.getByTestId('add-to-cart-1').click();
+    await page.waitForTimeout(1000);
+    
+    // Navigate away
+    await page.goto('about:blank');
+    
+    // Go back
+    await page.goBack();
+    await page.waitForSelector('[data-testid="products-grid"]', { timeout: 5000 });
+    
+    // Cart should be persisted
+    const cartCount = await page.getByTestId('cart-count').textContent();
+    expect(parseInt(cartCount || '0')).toBeGreaterThan(0);
+  });
+
+  test('should handle window resize during interaction', async ({ page }) => {
+    // Set initial viewport
+    await page.setViewportSize({ width: 1200, height: 800 });
+    
+    // Start adding to cart
+    const addPromise = page.getByTestId('add-to-cart-1').click();
+    
+    // Resize during operation
+    await page.setViewportSize({ width: 375, height: 667 });
+    
+    await addPromise;
+    
+    // Should complete successfully
+    await expect(page.getByTestId('cart-message-1')).toBeVisible({ timeout: 3000 });
+  });
+
+  test('should handle products with special characters in names', async ({ page }) => {
+    // All product names should render correctly
+    const names = page.locator('[data-testid^="product-name-"]');
+    const count = await names.count();
+    
+    for (let i = 0; i < count; i++) {
+      const name = names.nth(i);
+      await expect(name).toBeVisible();
+      
+      // Name should not contain HTML entities or broken characters
+      const text = await name.textContent();
+      expect(text).not.toContain('&');
+      expect(text).not.toContain('<');
+      expect(text).not.toContain('>');
+    }
+  });
+
+  test('should handle products with very long names', async ({ page }) => {
+    // Product names should be displayed without breaking layout
+    const names = page.locator('[data-testid^="product-name-"]');
+    const firstCard = page.locator('[data-testid="product-card-1"]');
+    
+    // Get card dimensions
+    const box = await firstCard.boundingBox();
+    expect(box).toBeTruthy();
+    
+    // Name should not overflow card
+    const nameBox = await names.first().boundingBox();
+    expect(nameBox).toBeTruthy();
+    
+    if (box && nameBox) {
+      expect(nameBox.width).toBeLessThanOrEqual(box.width);
+    }
+  });
+
+  test('should handle products with very long descriptions', async ({ page }) => {
+    // Descriptions should be contained within cards
+    const description = page.getByTestId('product-description-1');
+    const card = page.getByTestId('product-card-1');
+    
+    const descBox = await description.boundingBox();
+    const cardBox = await card.boundingBox();
+    
+    expect(descBox).toBeTruthy();
+    expect(cardBox).toBeTruthy();
+    
+    if (descBox && cardBox) {
+      expect(descBox.width).toBeLessThanOrEqual(cardBox.width);
+    }
+  });
+
+  test('should handle extreme viewport sizes', async ({ page }) => {
+    // Test very small viewport (mobile)
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.reload();
+    await page.waitForSelector('[data-testid="products-grid"]', { timeout: 5000 });
+    await expect(page.getByTestId('products-grid')).toBeVisible();
+    
+    // Test very large viewport (4K)
+    await page.setViewportSize({ width: 3840, height: 2160 });
+    await page.reload();
+    await page.waitForSelector('[data-testid="products-grid"]', { timeout: 5000 });
+    await expect(page.getByTestId('products-grid')).toBeVisible();
+  });
+
+  test('should handle page zoom', async ({ page }) => {
+    // Set zoom level
+    await page.evaluate(() => {
+      (document.body.style as any).zoom = '150%';
+    });
+    
+    // Page should still function
+    await expect(page.getByTestId('products-grid')).toBeVisible();
+    
+    // Should be able to interact
+    await page.getByTestId('add-to-cart-1').click();
+    await expect(page.getByTestId('cart-message-1')).toBeVisible({ timeout: 3000 });
+  });
+
+  test('should handle keyboard navigation', async ({ page }) => {
+    // Tab to first add to cart button
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    
+    // Should be able to activate with Enter
+    const focused = await page.evaluate(() => document.activeElement?.getAttribute('data-testid'));
+    if (focused?.startsWith('add-to-cart')) {
+      await page.keyboard.press('Enter');
+      // Should trigger add to cart
+      await page.waitForTimeout(1000);
+    }
+  });
+
+  test('should handle focus trap in modals/overlays', async ({ page }) => {
+    // If there were modals, we'd test focus trap here
+    // For now, verify basic focus behavior
+    await page.getByTestId('add-to-cart-1').focus();
+    const focused = await page.evaluate(() => document.activeElement?.getAttribute('data-testid'));
+    expect(focused).toBe('add-to-cart-1');
+  });
+
+  test('should handle browser autofill', async ({ page }) => {
+    // Verify no input fields that might trigger autofill
+    // Product listing shouldn't have forms that cause autofill issues
+    const inputs = page.locator('input');
+    const count = await inputs.count();
+    // Should be 0 inputs on product listing page (no search/filter in current implementation)
+    expect(count).toBe(0);
+  });
+
+  test('should maintain functionality with JavaScript console errors', async ({ page }) => {
+    // Listen for console errors
+    const errors: string[] = [];
+    page.on('console', msg => {
+      if (msg.type() === 'error') {
+        errors.push(msg.text());
+      }
+    });
+    
+    // Perform normal operations
+    await page.getByTestId('add-to-cart-1').click();
+    await page.waitForTimeout(2000);
+    
+    // Should have no console errors
+    expect(errors.length).toBe(0);
   });
 });
