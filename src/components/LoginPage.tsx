@@ -1,38 +1,40 @@
-import React, { useState } from 'react';
-import './LoginPage.css';
+import React, { useState, FormEvent, ChangeEvent } from 'react';
+import '../styles/LoginPage.css';
 
-interface LoginFormData {
+interface FormData {
   email: string;
   password: string;
   rememberMe: boolean;
 }
 
-interface ValidationErrors {
+interface FormErrors {
   email?: string;
   password?: string;
+  general?: string;
 }
 
-type LoginStatus = 'idle' | 'loading' | 'success' | 'error';
+type LoadingState = 'idle' | 'loading' | 'success' | 'error';
 
 const LoginPage: React.FC = () => {
-  const [formData, setFormData] = useState<LoginFormData>({
+  const [formData, setFormData] = useState<FormData>({
     email: '',
     password: '',
     rememberMe: false,
   });
 
-  const [errors, setErrors] = useState<ValidationErrors>({});
+  const [errors, setErrors] = useState<FormErrors>({});
+  const [loadingState, setLoadingState] = useState<LoadingState>('idle');
   const [showPassword, setShowPassword] = useState(false);
-  const [loginStatus, setLoginStatus] = useState<LoginStatus>('idle');
-  const [errorMessage, setErrorMessage] = useState<string>('');
 
+  // Email validation using RFC 5322 simplified regex
   const validateEmail = (email: string): boolean => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     return emailRegex.test(email);
   };
 
+  // Form validation
   const validateForm = (): boolean => {
-    const newErrors: ValidationErrors = {};
+    const newErrors: FormErrors = {};
 
     if (!formData.email.trim()) {
       newErrors.email = 'Email is required';
@@ -48,197 +50,209 @@ const LoginPage: React.FC = () => {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const { name, value, type, checked } = e.target;
+    setFormData(prev => ({
+      ...prev,
+      [name]: type === 'checkbox' ? checked : value,
+    }));
+
+    // Clear error for this field when user starts typing
+    if (errors[name as keyof FormErrors]) {
+      setErrors(prev => ({ ...prev, [name]: undefined }));
+    }
+  };
+
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setErrorMessage('');
+    
+    // Clear previous general error
+    setErrors(prev => ({ ...prev, general: undefined }));
 
     if (!validateForm()) {
       return;
     }
 
-    setLoginStatus('loading');
+    setLoadingState('loading');
 
-    // TODO: Integration point for backend authentication API
-    // Replace this mock implementation with actual API call
-    // Expected API endpoint: POST /api/auth/login
-    // Expected request body: { email: string, password: string, rememberMe: boolean }
-    // Expected response: { success: boolean, token?: string, message?: string }
-    
     try {
-      // Mock API call - replace with actual implementation
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+      // **INTEGRATION POINT**: Replace this mock implementation with actual backend API call
+      // Example: await fetch('/api/auth/login', { method: 'POST', body: JSON.stringify({ email: formData.email, password: formData.password }) })
       
-      // Simulated success for demonstration
-      setLoginStatus('success');
-      console.log('Login successful', {
-        email: formData.email,
-        rememberMe: formData.rememberMe,
+      // Mock authentication delay
+      await new Promise(resolve => setTimeout(resolve, 1500));
+
+      // Mock authentication logic - this should be replaced with real backend integration
+      // For demonstration: accepting any email/password combination
+      console.log('Login attempt:', { 
+        email: formData.email, 
+        rememberMe: formData.rememberMe 
       });
+
+      setLoadingState('success');
       
-      // In a real implementation, you would:
-      // 1. Store the auth token (localStorage or httpOnly cookie)
-      // 2. Redirect to the dashboard or home page
-      // 3. Update global auth state (Context/Redux)
-      
+      // Store remember me preference if needed
+      if (formData.rememberMe) {
+        localStorage.setItem('rememberMe', 'true');
+      }
+
+      // Redirect or perform post-login action here
+      setTimeout(() => {
+        alert('Login successful! (This is a mock - integrate with your backend)');
+      }, 500);
+
     } catch (error) {
-      setLoginStatus('error');
-      setErrorMessage('An error occurred during login. Please try again.');
+      setLoadingState('error');
+      setErrors({ general: 'An error occurred during login. Please try again.' });
+      console.error('Login error:', error);
     }
   };
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value, type, checked } = e.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: type === 'checkbox' ? checked : value,
-    }));
-    
-    // Clear error for this field when user starts typing
-    if (errors[name as keyof ValidationErrors]) {
-      setErrors((prev) => ({ ...prev, [name]: undefined }));
-    }
+  const handleForgotPassword = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    // **INTEGRATION POINT**: Navigate to forgot password page
+    alert('Forgot password functionality - integrate with your routing system');
+  };
+
+  const togglePasswordVisibility = () => {
+    setShowPassword(prev => !prev);
   };
 
   return (
-    <div className="login-container">
+    <div className="login-container" data-testid="login-container">
       <div className="login-card">
-        <h1 className="login-title">Welcome Back</h1>
-        <p className="login-subtitle">Please sign in to your account</p>
-
-        {loginStatus === 'success' && (
-          <div className="alert alert-success" role="alert" aria-live="polite">
-            Login successful! Redirecting...
-          </div>
-        )}
-
-        {loginStatus === 'error' && errorMessage && (
-          <div className="alert alert-error" role="alert" aria-live="polite">
-            {errorMessage}
-          </div>
-        )}
+        <div className="login-header">
+          <h1>Welcome Back</h1>
+          <p>Please sign in to your account</p>
+        </div>
 
         <form onSubmit={handleSubmit} className="login-form" noValidate>
+          {errors.general && (
+            <div className="error-banner" data-testid="error-banner" role="alert">
+              {errors.general}
+            </div>
+          )}
+
+          {loadingState === 'success' && (
+            <div className="success-banner" data-testid="success-banner" role="alert">
+              Login successful! Redirecting...
+            </div>
+          )}
+
           <div className="form-group">
-            <label htmlFor="email" className="form-label">
-              Email Address *
-            </label>
+            <label htmlFor="email">Email Address</label>
             <input
               type="email"
               id="email"
               name="email"
-              className={`form-input ${errors.email ? 'input-error' : ''}`}
               value={formData.email}
               onChange={handleInputChange}
-              placeholder="you@example.com"
-              disabled={loginStatus === 'loading'}
-              aria-required="true"
+              className={errors.email ? 'input-error' : ''}
+              placeholder="Enter your email"
+              autoComplete="email"
+              disabled={loadingState === 'loading'}
+              data-testid="email-input"
               aria-invalid={!!errors.email}
               aria-describedby={errors.email ? 'email-error' : undefined}
             />
             {errors.email && (
-              <span id="email-error" className="error-message" role="alert">
+              <span className="error-message" id="email-error" data-testid="email-error" role="alert">
                 {errors.email}
               </span>
             )}
           </div>
 
           <div className="form-group">
-            <label htmlFor="password" className="form-label">
-              Password *
-            </label>
+            <label htmlFor="password">Password</label>
             <div className="password-input-wrapper">
               <input
                 type={showPassword ? 'text' : 'password'}
                 id="password"
                 name="password"
-                className={`form-input ${errors.password ? 'input-error' : ''}`}
                 value={formData.password}
                 onChange={handleInputChange}
+                className={errors.password ? 'input-error' : ''}
                 placeholder="Enter your password"
-                disabled={loginStatus === 'loading'}
-                aria-required="true"
+                autoComplete="current-password"
+                disabled={loadingState === 'loading'}
+                data-testid="password-input"
                 aria-invalid={!!errors.password}
                 aria-describedby={errors.password ? 'password-error' : undefined}
               />
               <button
                 type="button"
                 className="password-toggle"
-                onClick={() => setShowPassword(!showPassword)}
+                onClick={togglePasswordVisibility}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
-                disabled={loginStatus === 'loading'}
+                data-testid="password-toggle"
+                disabled={loadingState === 'loading'}
               >
                 {showPassword ? (
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="20"
-                    height="20"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
-                    <line x1="1" y1="1" x2="23" y2="23" />
+                  <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+                    <path d="M10 12a2 2 0 100-4 2 2 0 000 4z" />
+                    <path fillRule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clipRule="evenodd" />
                   </svg>
                 ) : (
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="20"
-                    height="20"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                    <circle cx="12" cy="12" r="3" />
+                  <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+                    <path fillRule="evenodd" d="M3.707 2.293a1 1 0 00-1.414 1.414l14 14a1 1 0 001.414-1.414l-1.473-1.473A10.014 10.014 0 0019.542 10C18.268 5.943 14.478 3 10 3a9.958 9.958 0 00-4.512 1.074l-1.78-1.781zm4.261 4.26l1.514 1.515a2.003 2.003 0 012.45 2.45l1.514 1.514a4 4 0 00-5.478-5.478z" clipRule="evenodd" />
+                    <path d="M12.454 16.697L9.75 13.992a4 4 0 01-3.742-3.741L2.335 6.578A9.98 9.98 0 00.458 10c1.274 4.057 5.065 7 9.542 7 .847 0 1.669-.105 2.454-.303z" />
                   </svg>
                 )}
               </button>
             </div>
             {errors.password && (
-              <span id="password-error" className="error-message" role="alert">
+              <span className="error-message" id="password-error" data-testid="password-error" role="alert">
                 {errors.password}
               </span>
             )}
           </div>
 
           <div className="form-options">
-            <label className="checkbox-label">
+            <div className="remember-me">
               <input
                 type="checkbox"
+                id="rememberMe"
                 name="rememberMe"
                 checked={formData.rememberMe}
                 onChange={handleInputChange}
-                disabled={loginStatus === 'loading'}
-                className="checkbox-input"
+                disabled={loadingState === 'loading'}
+                data-testid="remember-me-checkbox"
               />
-              <span>Remember me</span>
-            </label>
-            <a href="/forgot-password" className="forgot-password-link">
+              <label htmlFor="rememberMe">Remember me</label>
+            </div>
+            <a 
+              href="/forgot-password" 
+              className="forgot-password-link"
+              onClick={handleForgotPassword}
+              data-testid="forgot-password-link"
+            >
               Forgot password?
             </a>
           </div>
 
           <button
             type="submit"
-            className="login-button"
-            disabled={loginStatus === 'loading'}
+            className={`login-button ${loadingState === 'loading' ? 'loading' : ''}`}
+            disabled={loadingState === 'loading'}
+            data-testid="login-button"
+            aria-busy={loadingState === 'loading'}
           >
-            {loginStatus === 'loading' ? (
+            {loadingState === 'loading' ? (
               <>
                 <span className="spinner" aria-hidden="true"></span>
-                <span>Signing in...</span>
+                Signing in...
               </>
             ) : (
               'Sign In'
             )}
           </button>
         </form>
+
+        <div className="login-footer">
+          <p>
+            Don't have an account? <a href="/signup" data-testid="signup-link">Sign up</a>
+          </p>
+        </div>
       </div>
     </div>
   );
