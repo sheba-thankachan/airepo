@@ -1,0 +1,400 @@
+/* ============================================================
+   Newsletter Subscription Page — Component Styles
+   Follows the same design language as LoginPage.css
+   ============================================================ */
+
+.newsletter-container {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+  padding: 1.5rem;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+    sans-serif;
+}
+
+/* ── Card ── */
+.newsletter-card {
+  position: relative;
+  background: #ffffff;
+  border-radius: 1.25rem;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35);
+  padding: 2.75rem 2.5rem 2rem;
+  width: 100%;
+  max-width: 480px;
+  overflow: hidden;
+  animation: slideUp 0.4s ease-out;
+}
+
+.card-accent {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 5px;
+  background: linear-gradient(90deg, #e94560 0%, #0f3460 50%, #533483 100%);
+  border-radius: 1.25rem 1.25rem 0 0;
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ── Header ── */
+.newsletter-header {
+  text-align: center;
+  margin-bottom: 2rem;
+}
+
+.icon-wrapper {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 68px;
+  height: 68px;
+  background: linear-gradient(135deg, #e94560 0%, #0f3460 100%);
+  border-radius: 50%;
+  color: #ffffff;
+  margin-bottom: 1.25rem;
+  box-shadow: 0 8px 20px rgba(233, 69, 96, 0.3);
+}
+
+.newsletter-header h1 {
+  font-size: 1.9rem;
+  font-weight: 800;
+  color: #1a202c;
+  margin: 0 0 0.75rem;
+  letter-spacing: -0.5px;
+}
+
+.newsletter-description {
+  font-size: 0.95rem;
+  color: #718096;
+  line-height: 1.65;
+  margin: 0;
+}
+
+/* ── Form ── */
+.newsletter-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.form-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #2d3748;
+}
+
+.input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.input-icon {
+  position: absolute;
+  left: 0.9rem;
+  color: #a0aec0;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+
+.form-input {
+  width: 100%;
+  padding: 0.8rem 1rem 0.8rem 2.75rem;
+  font-size: 1rem;
+  border: 2px solid #e2e8f0;
+  border-radius: 0.6rem;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  font-family: inherit;
+  color: #2d3748;
+  background: #f8fafc;
+}
+
+.form-input::placeholder {
+  color: #b0bec5;
+}
+
+.form-input:focus {
+  border-color: #e94560;
+  box-shadow: 0 0 0 3px rgba(233, 69, 96, 0.12);
+  background: #ffffff;
+}
+
+.form-input:disabled {
+  background-color: #f7fafc;
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.form-input.input-error {
+  border-color: #fc8181;
+  background: #fff5f5;
+}
+
+.form-input.input-error:focus {
+  border-color: #fc8181;
+  box-shadow: 0 0 0 3px rgba(252, 129, 129, 0.15);
+}
+
+/* ── Error / Success Banners ── */
+.error-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.8rem 1rem;
+  background-color: #fff5f5;
+  color: #c53030;
+  border: 1px solid #feb2b2;
+  border-radius: 0.6rem;
+  font-size: 0.9rem;
+  animation: slideDown 0.3s ease-out;
+}
+
+.error-message {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  color: #e53e3e;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ── Subscribe Button ── */
+.subscribe-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.9rem 1.5rem;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #ffffff;
+  background: linear-gradient(135deg, #e94560 0%, #0f3460 100%);
+  border: none;
+  border-radius: 0.6rem;
+  cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.2s, opacity 0.2s;
+  font-family: inherit;
+  letter-spacing: 0.3px;
+}
+
+.subscribe-button:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(233, 69, 96, 0.35);
+}
+
+.subscribe-button:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: none;
+}
+
+.subscribe-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+
+.subscribe-button.loading {
+  background: linear-gradient(135deg, #e94560 0%, #0f3460 100%);
+}
+
+/* ── Spinner ── */
+.spinner {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: spin 0.65s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ── Privacy Note ── */
+.privacy-note {
+  font-size: 0.8rem;
+  color: #a0aec0;
+  text-align: center;
+  margin-top: 0.25rem;
+}
+
+/* ── Success State ── */
+.success-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 1rem 0 0.5rem;
+  animation: slideUp 0.4s ease-out;
+}
+
+.success-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 80px;
+  height: 80px;
+  background: linear-gradient(135deg, #48bb78 0%, #2f855a 100%);
+  border-radius: 50%;
+  color: #ffffff;
+  margin-bottom: 1.25rem;
+  box-shadow: 0 8px 20px rgba(72, 187, 120, 0.35);
+}
+
+.success-state h2 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #22543d;
+  margin-bottom: 0.65rem;
+}
+
+.success-state p {
+  font-size: 0.95rem;
+  color: #718096;
+  line-height: 1.6;
+  margin-bottom: 1.5rem;
+}
+
+.try-again-button {
+  padding: 0.6rem 1.4rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #e94560;
+  background: transparent;
+  border: 2px solid #e94560;
+  border-radius: 0.6rem;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+  font-family: inherit;
+}
+
+.try-again-button:hover {
+  background: #e94560;
+  color: #ffffff;
+}
+
+/* ── Footer ── */
+.newsletter-footer {
+  margin-top: 1.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid #e2e8f0;
+}
+
+.subscriber-count {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  color: #718096;
+}
+
+.count-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.6rem;
+  background: linear-gradient(135deg, #ebf4ff 0%, #e6fffa 100%);
+  color: #2b6cb0;
+  border-radius: 1rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+/* ============================================================
+   Responsive Design
+   ============================================================ */
+
+/* Tablet */
+@media (max-width: 540px) {
+  .newsletter-card {
+    padding: 2.25rem 1.75rem 1.75rem;
+  }
+
+  .newsletter-header h1 {
+    font-size: 1.65rem;
+  }
+
+  .icon-wrapper {
+    width: 58px;
+    height: 58px;
+  }
+}
+
+/* Mobile */
+@media (max-width: 400px) {
+  .newsletter-container {
+    padding: 1rem;
+  }
+
+  .newsletter-card {
+    padding: 2rem 1.25rem 1.5rem;
+    border-radius: 1rem;
+  }
+
+  .newsletter-header h1 {
+    font-size: 1.45rem;
+  }
+
+  .newsletter-description {
+    font-size: 0.875rem;
+  }
+
+  .form-input {
+    font-size: 0.95rem;
+    padding: 0.75rem 0.9rem 0.75rem 2.6rem;
+  }
+
+  .subscribe-button {
+    padding: 0.8rem 1.25rem;
+    font-size: 0.95rem;
+  }
+
+  .icon-wrapper {
+    width: 52px;
+    height: 52px;
+  }
+
+  .success-icon {
+    width: 68px;
+    height: 68px;
+  }
+
+  .success-state h2 {
+    font-size: 1.3rem;
+  }
+}
